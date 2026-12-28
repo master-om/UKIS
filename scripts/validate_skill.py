@@ -37,12 +37,16 @@ REQUIRED_FILES = (
     "templates/understanding-check.md",
     "scripts/ukis.py",
     "scripts/validate_skill.py",
+    "tests/__init__.py",
     ".github/workflows/ci.yml",
+    ".github/workflows/codeql.yml",
+    ".github/workflows/macos.yml",
     ".github/dependabot.yml",
 )
 
 RESOURCE_DIRS = ("references", "templates")
 
+TOP_LEVEL_PERMISSIONS_RE = re.compile(r"^permissions:\s*(?:\{\s*\}|read-all)?\s*(?:#.*)?$")
 USES_RE = re.compile(r"^\s*-?\s*uses:\s*([^\s#]+)", re.MULTILINE)
 SHA_PIN_RE = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(?:/[^@]+)?@[0-9a-f]{40}")
 
@@ -111,7 +115,7 @@ def validate(root: Path) -> list[str]:
 
     if fields is not None:
         for required in ("name", "description"):
-            if not fields.get(required):
+            if not fields.get(required, "").strip():
                 problems.append(f"SKILL.md: missing required frontmatter field '{required}'")
         name = fields.get("name", "")
         if name and (len(name) > 64 or not NAME_RE.fullmatch(name)):
@@ -124,20 +128,21 @@ def validate(root: Path) -> list[str]:
     for markdown in markdown_files:
         if any(part.startswith(".") for part in markdown.relative_to(root).parts):
             continue
+        relative_md = markdown.relative_to(root).as_posix()
         try:
             text = markdown.read_text(encoding="utf-8")
         except UnicodeDecodeError:
-            problems.append(f"{markdown.relative_to(root)}: not valid UTF-8")
+            problems.append(f"{relative_md}: not valid UTF-8")
             continue
         for target in local_links(text):
             resolved = (markdown.parent / target).resolve()
             try:
                 resolved.relative_to(root)
             except ValueError:
-                problems.append(f"{markdown.relative_to(root)}: link escapes package: {target}")
+                problems.append(f"{relative_md}: link escapes package: {target}")
                 continue
             if not resolved.exists():
-                problems.append(f"{markdown.relative_to(root)}: broken local link: {target}")
+                problems.append(f"{relative_md}: broken local link: {target}")
 
     if fields is not None:
         for directory in RESOURCE_DIRS:
@@ -149,24 +154,51 @@ def validate(root: Path) -> list[str]:
                 if relative not in skill_text:
                     problems.append(f"SKILL.md: resource is not routed from SKILL.md: {relative}")
 
-    for script_name in ("scripts/ukis.py", "scripts/validate_skill.py"):
-        script = root / script_name
-        if script.is_file():
+    for py_dir in ("scripts", "tests"):
+        folder = root / py_dir
+        if not folder.is_dir():
+            continue
+        for script in sorted(folder.rglob("*.py")):
+            relative = script.relative_to(root).as_posix()
             try:
                 compile(script.read_text(encoding="utf-8"), str(script), "exec")
+            except UnicodeDecodeError:
+                problems.append(f"{relative}: not valid UTF-8")
             except SyntaxError as exc:
-                problems.append(f"{script_name}: Python syntax error at line {exc.lineno}: {exc.msg}")
+                problems.append(f"{relative}: Python syntax error at line {exc.lineno}: {exc.msg}")
 
     workflows = root / ".github" / "workflows"
     if workflows.is_dir():
         for workflow in sorted(list(workflows.glob("*.yml")) + list(workflows.glob("*.yaml"))):
             relative = workflow.relative_to(root).as_posix()
-            text = workflow.read_text(encoding="utf-8")
-            if not re.search(r"^permissions:\s*$", text, re.MULTILINE):
+            try:
+                text = workflow.read_text(encoding="utf-8")
+            except UnicodeDecodeError:
+                problems.append(f"{relative}: not valid UTF-8")
+                continue
+            lines = text.splitlines()
+            has_top_level_permissions = False
+            for index, line in enumerate(lines):
+                if TOP_LEVEL_PERMISSIONS_RE.match(line):
+                    has_top_level_permissions = True
+                    if re.match(r"^permissions:\s*(?:#.*)?$", line):
+                        for subline in lines[index + 1 :]:
+                            stripped = subline.strip()
+                            if not stripped or stripped.startswith("#"):
+                                continue
+                            if not subline[:1].isspace():
+                                break
+                            without_comment = subline.split("#", 1)[0]
+                            if re.search(r":\s*write\b", without_comment):
+                                problems.append(
+                                    f"{relative}: top-level permissions must not grant write access ({stripped})"
+                                )
+            if not has_top_level_permissions:
                 problems.append(f"{relative}: missing top-level permissions block")
             if "write-all" in text:
                 problems.append(f"{relative}: uses write-all permissions")
-            for action in USES_RE.findall(text):
+            for raw_action in USES_RE.findall(text):
+                action = raw_action.strip("'\"")
                 if action.startswith("./"):
                     continue
                 if not SHA_PIN_RE.fullmatch(action):
@@ -176,6 +208,13 @@ def validate(root: Path) -> list[str]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            try:
+                stream.reconfigure(encoding="utf-8")
+            except (AttributeError, ValueError, OSError):
+                pass
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "skill_path",

@@ -351,11 +351,21 @@ def build_brief(
         raise ValueError("topic must be a non-empty string")
     topic_clean = _one_line(topic)
 
-    level_key = (level or "beginner").strip().lower()
+    if level is None:
+        level_key = "beginner"
+    elif not isinstance(level, str):
+        raise ValueError(f"unknown level '{level}'. Choose from: {', '.join(LEVELS)}")
+    else:
+        level_key = level.strip().lower()
     if level_key not in LEVELS:
         raise ValueError(f"unknown level '{level}'. Choose from: {', '.join(LEVELS)}")
 
-    domain_key = (domain or "general").strip().lower()
+    if domain is None:
+        domain_key = "general"
+    elif not isinstance(domain, str):
+        raise ValueError(f"unknown domain '{domain}'. Choose from: {', '.join(DOMAINS)}")
+    else:
+        domain_key = domain.strip().lower()
     if domain_key not in DOMAINS:
         raise ValueError(f"unknown domain '{domain}'. Choose from: {', '.join(DOMAINS)}")
 
@@ -367,11 +377,14 @@ def build_brief(
         mode_keys = [str(mode).strip().lower() for mode in modes]
     bad_modes = [mode for mode in mode_keys if mode not in MODES]
     if bad_modes:
+        formatted_bad = ", ".join(f"'{mode}'" for mode in bad_modes)
         raise ValueError(
-            f"unknown mode(s) {', '.join(bad_modes)}. Choose from: {', '.join(MODES)}"
+            f"unknown mode(s) {formatted_bad}. Choose from: {', '.join(MODES)}"
         )
     mode_keys = _dedupe(mode_keys)
 
+    if goal is not None and not isinstance(goal, str):
+        raise ValueError("goal must be a string")
     goal_clean = _one_line(goal) if goal and goal.strip() else (
         f"Understand {topic_clean} well enough to explain it, apply it, and recognize its limits."
     )
@@ -680,11 +693,12 @@ def _emit(text: str, fmt: str, payload: Any) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    if hasattr(sys.stdout, "reconfigure"):
-        try:
-            sys.stdout.reconfigure(encoding="utf-8")
-        except (AttributeError, ValueError):
-            pass
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            try:
+                stream.reconfigure(encoding="utf-8")
+            except (AttributeError, ValueError, OSError):
+                pass
 
     parser = build_parser()
     args = parser.parse_args(argv)

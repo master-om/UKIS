@@ -108,7 +108,10 @@ UKIS/
 ├── CODE_OF_CONDUCT.md                # Contributor Covenant 2.1
 ├── CHANGELOG.md                      # Version history
 ├── .github/
-│   ├── workflows/ci.yml              # Cross-platform validation and tests
+│   ├── workflows/
+│   │   ├── ci.yml                    # Ubuntu and Windows validation and tests
+│   │   ├── codeql.yml                # Python CodeQL code scanning
+│   │   └── macos.yml                 # Scheduled and manual macOS verification
 │   ├── dependabot.yml                # Weekly GitHub Actions updates
 │   ├── ISSUE_TEMPLATE/               # Bug report, feature request, security link
 │   └── PULL_REQUEST_TEMPLATE.md      # Contribution checklist
@@ -150,7 +153,7 @@ python -m unittest discover -s tests -v
 
 The validator checks the presence of required files, `SKILL.md` frontmatter fields, local Markdown links, routing of every reference and template from `SKILL.md`, Python syntax, top-level workflow permissions, and full-commit-SHA pinning for GitHub Actions. It does **not** execute the skill inside an agent, verify factual accuracy of explanations, or prove compatibility with a particular platform. The unit tests exercise the offline CLI and validator with Python's standard library; they do not call an LLM or the web.
 
-Continuous integration runs the validator and tests on Ubuntu, Windows, and macOS with Python 3.10 and 3.12. Dependabot checks the pinned GitHub Actions weekly.
+Continuous integration runs the validator and tests on Ubuntu and Windows (Python 3.10 and 3.12) on pushes and pull requests, runs macOS verification on a weekly schedule and manual dispatch, and runs CodeQL analysis for Python. Dependabot checks the pinned GitHub Actions weekly.
 
 ## Customize
 
@@ -172,7 +175,7 @@ After changes, rerun the validator and tests.
 
 Please report vulnerabilities privately through GitHub's [private vulnerability reporting](https://github.com/master-om/UKIS/security/advisories/new), not in a public issue. See [SECURITY.md](SECURITY.md) for scope, safe research guidelines, and what to include in a report.
 
-The repository contains no secrets and no third-party runtime dependencies. GitHub Actions are pinned to full commit SHAs, workflow permissions are read-only, and changes are checked by CI. Secret scanning, push protection, private vulnerability reporting, Dependabot alerts, and `main` branch protection are enabled on GitHub.
+The repository contains no secrets and no third-party runtime dependencies. GitHub Actions are pinned to full commit SHAs, workflow permissions default to read-only (with `security-events: write` scoped strictly to the CodeQL analysis job), and changes are checked by CI and CodeQL. Secret scanning, push protection, private vulnerability reporting, Dependabot alerts, and `main` branch protection are enabled on GitHub.
 
 ## Contributing
 
