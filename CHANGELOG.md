@@ -15,5 +15,5 @@ All notable changes to UKIS are recorded in this file. The format follows [Keep 
 - Worked `compound-interest` example demonstrating the framework end to end.
 - Repository documentation, changelog, `.gitignore`, and `.gitattributes`.
 - Public-release files: MIT `LICENSE`, `SECURITY.md`, `CONTRIBUTING.md`, and Contributor Covenant 2.1 `CODE_OF_CONDUCT.md`.
-- GitHub issue templates, pull request template, Dependabot configuration for GitHub Actions, and a cross-platform CI workflow with SHA-pinned actions and read-only permissions.
-- Validator checks for required release files, workflow permissions, and pinned actions, with tests for those checks.
+- GitHub issue templates, pull request template, Dependabot configuration for GitHub Actions, SHA-pinned CI workflows (required Ubuntu/Windows PR checks plus scheduled/manual macOS verification), and Python CodeQL scanning with job-scoped `security-events: write`.
+- Validator checks for required release files, workflow permissions (including top-level write-scoping), quoted `uses:` pins, Python syntax across `scripts/` and `tests/`, and tests for those checks.

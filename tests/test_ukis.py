@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
+import re
 import subprocess
 import sys
 import unittest
@@ -88,6 +91,44 @@ class BuildBriefTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             ukis.build_brief("x", modes=["deep-dive", "mind-reading"])
 
+    def test_none_preserves_defaults_while_empty_and_non_string_raise(self) -> None:
+        brief = ukis.build_brief("entropy", level=None, domain=None, goal=None)  # type: ignore[arg-type]
+        self.assertEqual(brief["level"]["id"], "beginner")
+        self.assertEqual(brief["domain"]["id"], "general")
+        self.assertIn("Understand entropy well enough", brief["goal"])
+
+        for kwargs in (
+            {"level": ""},
+            {"level": "   "},
+            {"level": 123},
+            {"domain": ""},
+            {"domain": "   "},
+            {"domain": 456},
+            {"modes": ""},
+            {"modes": [""]},
+            {"modes": ["deep-dive", "   "]},
+            {"goal": 789},
+        ):
+            with self.subTest(kwargs=kwargs):
+                with self.assertRaises(ValueError):
+                    ukis.build_brief("entropy", **kwargs)  # type: ignore[arg-type]
+
+    def test_case_whitespace_normalization_and_blank_goal_fallback(self) -> None:
+        brief = ukis.build_brief(
+            "compound interest",
+            level=" Intermediate ",
+            domain=" FINANCE ",
+            modes=["Deep-Dive", "deep-dive"],
+            goal="   ",
+        )
+        self.assertEqual(brief["level"]["id"], "intermediate")
+        self.assertEqual(brief["domain"]["id"], "finance")
+        self.assertEqual([mode["id"] for mode in brief["modes"]], ["deep-dive"])
+        self.assertEqual(
+            brief["goal"],
+            "Understand compound interest well enough to explain it, apply it, and recognize its limits.",
+        )
+
     def test_research_mode_requires_evidence(self) -> None:
         brief = ukis.build_brief("current inflation rate", modes=["research-mode"])
         self.assertTrue(brief["evidence"]["research_required"])
@@ -100,6 +141,26 @@ class BuildBriefTests(unittest.TestCase):
         markdown = ukis.brief_to_markdown(brief)
         self.assertIn("**Research required:** yes", markdown)
         self.assertIn("**If sources are unavailable:**", markdown)
+
+    def test_time_sensitive_and_research_mode_combine_drivers(self) -> None:
+        brief = ukis.build_brief(
+            "central bank policy rate",
+            modes=["research-mode"],
+            time_sensitive=True,
+        )
+        self.assertTrue(brief["evidence"]["research_required"])
+        self.assertEqual(
+            brief["evidence"]["drivers"],
+            [
+                "time-sensitive or current facts flagged in the request",
+                "research mode requested",
+            ],
+        )
+        markdown = ukis.brief_to_markdown(brief)
+        self.assertIn(
+            "- **Why:** time-sensitive or current facts flagged in the request; research mode requested",
+            markdown,
+        )
 
     def test_teaching_modes_enable_checks(self) -> None:
         for mode in ("teach-me", "challenge-understanding"):
@@ -245,11 +306,88 @@ class CommandLineTests(unittest.TestCase):
         self.assertEqual(len(payload["modes"]), 12)
         self.assertEqual(len(payload["levels"]), 5)
 
+    def test_modes_command_markdown(self) -> None:
+        result = run_cli("modes")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("## Learner levels", result.stdout)
+        self.assertIn("## Special response modes", result.stdout)
+
     def test_checklist_command(self) -> None:
         result = run_cli("checklist")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("# UKIS final quality gate", result.stdout)
         self.assertIn("Never fabricate sources", result.stdout)
+
+    def test_checklist_command_json(self) -> None:
+        result = run_cli("checklist", "--format", "json")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        payload = json.loads(result.stdout)
+        self.assertEqual(len(payload["quality_gate"]), 10)
+        self.assertTrue(payload["guardrails"])
+
+    def test_whitespace_goal_cli_falls_back_to_default(self) -> None:
+        result = run_cli("brief", "entropy", "--goal", "   ", "--format", "json")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        payload = json.loads(result.stdout)
+        self.assertEqual(
+            payload["goal"],
+            "Understand entropy well enough to explain it, apply it, and recognize its limits.",
+        )
+
+    def test_in_process_main_entrypoints_and_errors(self) -> None:
+        for argv, expected_key in (
+            (["brief", "opportunity cost", "--format", "json"], "topic"),
+            (["modes", "--format", "json"], "modes"),
+            (["checklist", "--format", "json"], "quality_gate"),
+        ):
+            with self.subTest(argv=argv):
+                stdout = io.StringIO()
+                stderr = io.StringIO()
+                with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+                    code = ukis.main(argv)
+                self.assertEqual(code, 0, stderr.getvalue())
+                payload = json.loads(stdout.getvalue())
+                self.assertIn(expected_key, payload)
+
+        stdout = io.StringIO()
+        stderr = io.StringIO()
+        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            code = ukis.main(["brief", "   "])
+        self.assertEqual(code, 2)
+        self.assertIn("topic must be a non-empty string", stderr.getvalue())
+
+        stdout = io.StringIO()
+        stderr = io.StringIO()
+        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            with self.assertRaises(SystemExit) as ctx:
+                ukis.main(["brief", "x", "--level", "guru"])
+        self.assertEqual(ctx.exception.code, 2)
+        self.assertIn("invalid choice", stderr.getvalue())
+
+    def test_version_alignment_across_cli_skill_and_changelog(self) -> None:
+        skill_text = (ROOT / "SKILL.md").read_text(encoding="utf-8")
+        frontmatter_match = re.match(r"\A---\s*\r?\n(.*?)\r?\n---", skill_text, re.DOTALL)
+        self.assertIsNotNone(frontmatter_match)
+        assert frontmatter_match is not None
+        version_match = re.search(
+            r"^\s+version:\s*['\"]?([^'\"\s#]+)['\"]?",
+            frontmatter_match.group(1),
+            re.MULTILINE,
+        )
+        self.assertIsNotNone(version_match)
+        assert version_match is not None
+
+        changelog_text = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+        changelog_match = re.search(
+            r"^##\s+\[([^\]]+)\]\s+-\s+\d{4}-\d{2}-\d{2}",
+            changelog_text,
+            re.MULTILINE,
+        )
+        self.assertIsNotNone(changelog_match)
+        assert changelog_match is not None
+
+        self.assertEqual(ukis.VERSION, version_match.group(1))
+        self.assertEqual(ukis.VERSION, changelog_match.group(1))
 
     def test_version(self) -> None:
         result = run_cli("--version")
