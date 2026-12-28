@@ -13,4 +13,7 @@ All notable changes to UKIS are recorded in this file. The format follows [Keep 
 - Structural validator (`scripts/validate_skill.py`) for required files, frontmatter, local Markdown links, resource routing, and Python syntax.
 - Standard-library test suite for brief generation, CLI behavior, and package validation.
 - Worked `compound-interest` example demonstrating the framework end to end.
-- Repository documentation, changelog, and `.gitignore`.
+- Repository documentation, changelog, `.gitignore`, and `.gitattributes`.
+- Public-release files: MIT `LICENSE`, `SECURITY.md`, `CONTRIBUTING.md`, and Contributor Covenant 2.1 `CODE_OF_CONDUCT.md`.
+- GitHub issue templates, pull request template, Dependabot configuration for GitHub Actions, and a cross-platform CI workflow with SHA-pinned actions and read-only permissions.
+- Validator checks for required release files, workflow permissions, and pinned actions, with tests for those checks.

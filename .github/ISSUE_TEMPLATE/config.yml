@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/master-om/UKIS/security/advisories/new
+    about: Report security problems privately. Do not open a public issue.
+  - name: Read the security policy
+    url: https://github.com/master-om/UKIS/blob/main/SECURITY.md
+    about: Scope, safe research guidelines, and what to include in a report.

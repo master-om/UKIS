@@ -20,6 +20,11 @@ FIELD_RE = re.compile(r"^([A-Za-z][A-Za-z0-9_-]*):\s*(.*?)\s*$")
 REQUIRED_FILES = (
     "SKILL.md",
     "README.md",
+    "LICENSE",
+    "SECURITY.md",
+    "CONTRIBUTING.md",
+    "CODE_OF_CONDUCT.md",
+    "CHANGELOG.md",
     "references/explanation-framework.md",
     "references/domain-playbooks.md",
     "references/research-and-evidence.md",
@@ -32,9 +37,14 @@ REQUIRED_FILES = (
     "templates/understanding-check.md",
     "scripts/ukis.py",
     "scripts/validate_skill.py",
+    ".github/workflows/ci.yml",
+    ".github/dependabot.yml",
 )
 
 RESOURCE_DIRS = ("references", "templates")
+
+USES_RE = re.compile(r"^\s*-?\s*uses:\s*([^\s#]+)", re.MULTILINE)
+SHA_PIN_RE = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(?:/[^@]+)?@[0-9a-f]{40}")
 
 
 def parse_frontmatter(text: str) -> tuple[dict[str, str] | None, list[str]]:
@@ -147,6 +157,21 @@ def validate(root: Path) -> list[str]:
             except SyntaxError as exc:
                 problems.append(f"{script_name}: Python syntax error at line {exc.lineno}: {exc.msg}")
 
+    workflows = root / ".github" / "workflows"
+    if workflows.is_dir():
+        for workflow in sorted(list(workflows.glob("*.yml")) + list(workflows.glob("*.yaml"))):
+            relative = workflow.relative_to(root).as_posix()
+            text = workflow.read_text(encoding="utf-8")
+            if not re.search(r"^permissions:\s*$", text, re.MULTILINE):
+                problems.append(f"{relative}: missing top-level permissions block")
+            if "write-all" in text:
+                problems.append(f"{relative}: uses write-all permissions")
+            for action in USES_RE.findall(text):
+                if action.startswith("./"):
+                    continue
+                if not SHA_PIN_RE.fullmatch(action):
+                    problems.append(f"{relative}: action is not pinned to a full commit SHA: {action}")
+
     return problems
 
 
@@ -174,7 +199,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     checked = len(REQUIRED_FILES)
-    print(f"PASS: UKIS package structure, metadata, local links, and Python syntax checked in {root}")
+    print(f"PASS: UKIS package structure, metadata, local links, Python syntax, and workflow pins checked in {root}")
     print(f"Checked {checked} required files and all Markdown links.")
     print("NOTE: this does not execute the skill, verify factual accuracy, or prove platform compatibility.")
     return 0

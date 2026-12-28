@@ -113,6 +113,21 @@ class ValidatorFailureTests(unittest.TestCase):
             problems = validate_skill.validate(package)
             self.assertTrue(any("scripts/ukis.py: Python syntax error" in problem for problem in problems))
 
+    def test_workflow_hardening_problems_are_reported(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            package = copy_package(Path(tmp))
+            workflow = package / ".github" / "workflows" / "ci.yml"
+            workflow.write_text(
+                "name: CI\non: push\n\njobs:\n  test:\n    runs-on: ubuntu-latest\n"
+                "    steps:\n      - uses: actions/checkout@v7\n",
+                encoding="utf-8",
+            )
+            problems = validate_skill.validate(package)
+            self.assertTrue(any("missing top-level permissions block" in problem for problem in problems))
+            self.assertTrue(
+                any("action is not pinned to a full commit SHA: actions/checkout@v7" in problem for problem in problems)
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

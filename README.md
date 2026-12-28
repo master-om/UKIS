@@ -1,5 +1,7 @@
 # Universal Knowledge Intelligence System (UKIS)
 
+[![CI](https://github.com/master-om/UKIS/actions/workflows/ci.yml/badge.svg)](https://github.com/master-om/UKIS/actions/workflows/ci.yml)
+
 A portable AI skill and offline briefing toolkit for deep, accurate explanations across every domain. UKIS is designed to build genuine understanding, not just deliver answers.
 
 > **Golden rule:** Never confuse a short answer with a good explanation, or a long answer with a complete explanation. Prioritize accuracy, clarity, depth, logical progression, and genuine understanding.
@@ -13,7 +15,7 @@ A portable AI skill and offline briefing toolkit for deep, accurate explanations
 - **Research and safety standards** that keep claims sourced, dated, qualified, and honest.
 - **Reusable templates** for briefs, learning plans, study notes, research briefs, and understanding checks.
 - **A dependency-free Python CLI** that generates consistent explanation briefs for any topic.
-- **Structural validation and tests** for the package itself.
+- **Structural validation, tests, and CI** for the package itself.
 
 ## Quick start
 
@@ -100,7 +102,16 @@ Levels are a coverage map, not a rigid heading template. Sections that are not r
 UKIS/
 ├── SKILL.md                          # Skill entrypoint and operating instructions
 ├── README.md                         # This file
+├── LICENSE                           # MIT License
+├── SECURITY.md                       # Private vulnerability reporting policy
+├── CONTRIBUTING.md                   # Contribution and quality guidelines
+├── CODE_OF_CONDUCT.md                # Contributor Covenant 2.1
 ├── CHANGELOG.md                      # Version history
+├── .github/
+│   ├── workflows/ci.yml              # Cross-platform validation and tests
+│   ├── dependabot.yml                # Weekly GitHub Actions updates
+│   ├── ISSUE_TEMPLATE/               # Bug report, feature request, security link
+│   └── PULL_REQUEST_TEMPLATE.md      # Contribution checklist
 ├── references/
 │   ├── explanation-framework.md      # Seven levels, techniques, question patterns
 │   ├── domain-playbooks.md           # Lenses for ten domains plus other fields
@@ -117,7 +128,7 @@ UKIS/
 │   └── compound-interest.md          # Worked beginner finance explanation
 ├── scripts/
 │   ├── ukis.py                       # Offline brief, catalog, and checklist CLI
-│   └── validate_skill.py             # Package structure, metadata, and link checker
+│   └── validate_skill.py             # Structure, metadata, link, and workflow checker
 └── tests/
     ├── test_ukis.py                  # CLI and brief-generation tests
     └── test_package.py               # Structural validation tests
@@ -137,7 +148,9 @@ Run the test suite:
 python -m unittest discover -s tests -v
 ```
 
-The validator checks the presence of required files, `SKILL.md` frontmatter fields, local Markdown links, routing of every reference and template from `SKILL.md`, and Python syntax. It does **not** execute the skill inside an agent, verify factual accuracy of explanations, or prove compatibility with a particular platform. The unit tests exercise the offline CLI and validator with Python's standard library; they do not call an LLM or the web.
+The validator checks the presence of required files, `SKILL.md` frontmatter fields, local Markdown links, routing of every reference and template from `SKILL.md`, Python syntax, top-level workflow permissions, and full-commit-SHA pinning for GitHub Actions. It does **not** execute the skill inside an agent, verify factual accuracy of explanations, or prove compatibility with a particular platform. The unit tests exercise the offline CLI and validator with Python's standard library; they do not call an LLM or the web.
+
+Continuous integration runs the validator and tests on Ubuntu, Windows, and macOS with Python 3.10 and 3.12. Dependabot checks the pinned GitHub Actions weekly.
 
 ## Customize
 
@@ -154,6 +167,20 @@ After changes, rerun the validator and tests.
 - Research quality depends on the host agent's tools and on the sources actually consulted. The CLI only marks when research is required; it does not fetch or verify sources.
 - No explanation system can guarantee factual accuracy through structure alone. Check high-stakes claims against current authoritative sources.
 - Content is general education. It is not individualized medical, legal, financial, engineering, or other professional advice.
+
+## Security
+
+Please report vulnerabilities privately through GitHub's [private vulnerability reporting](https://github.com/master-om/UKIS/security/advisories/new), not in a public issue. See [SECURITY.md](SECURITY.md) for scope, safe research guidelines, and what to include in a report.
+
+The repository contains no secrets and no third-party runtime dependencies. GitHub Actions are pinned to full commit SHAs, workflow permissions are read-only, and changes are checked by CI. Secret scanning, push protection, private vulnerability reporting, Dependabot alerts, and `main` branch protection are enabled on GitHub.
+
+## Contributing
+
+Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) for the development setup, quality standards, and pull request checklist. By participating, you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+## License
+
+Released under the [MIT License](LICENSE).
 
 ## Lineage
 
